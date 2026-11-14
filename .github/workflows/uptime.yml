@@ -1,0 +1,68 @@
+name: Ahead uptime
+
+# Runs on GitHub's computers, NOT on Ryan's PC, so it still notices when the PC (which hosts the
+# Ahead backend) is off, asleep, or offline. A failed run = GitHub emails the repo owner.
+# Emails on: the moment it goes down, then once an hour while it stays down. Silent otherwise.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check https://api.aheadt1d.com/health (3 tries)
+        id: probe
+        run: |
+          state=down
+          for i in 1 2 3; do
+            body=$(curl -s -m 15 https://api.aheadt1d.com/health || true)
+            if echo "$body" | grep -q '"status":"ok"'; then state=up; break; fi
+            echo "try $i: ${body:-no answer}"
+            sleep 20
+          done
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+          echo "Backend is $state"
+
+      - name: Decide whether to alert, and remember the state
+        env:
+          STATE: ${{ steps.probe.outputs.state }}
+        run: |
+          now=$(date -u +%s)
+          prev=$(jq -r '.state // "up"' status.json 2>/dev/null || echo up)
+          last_alert=$(jq -r '.last_alert // 0' status.json 2>/dev/null || echo 0)
+          since=$(jq -r '.since // 0' status.json 2>/dev/null || echo 0)
+          last_commit=$(git log -1 --format=%ct)
+          alert=0
+          if [ "$STATE" = "down" ]; then
+            if [ "$prev" = "up" ]; then since=$now; alert=1; fi
+            if [ $((now - last_alert)) -ge 3600 ]; then alert=1; fi
+            [ "$alert" = 1 ] && last_alert=$now
+          else
+            [ "$prev" = "down" ] && since=$now
+          fi
+          # Write only on a change, an alert, or once a month (keeps GitHub from pausing the schedule).
+          if [ "$STATE" != "$prev" ] || [ "$alert" = 1 ] || [ $((now - last_commit)) -ge 2592000 ]; then
+            jq -n --arg s "$STATE" --argjson since "$since" --argjson la "$last_alert" --arg checked "$(date -u +%FT%TZ)" \
+              '{state:$s, since:$since, last_alert:$la, last_checked:$checked}' > status.json
+            git config user.name "ahead-uptime"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add status.json
+            git commit -m "status: $STATE" -q && git push -q || true
+          fi
+          if [ "$alert" = 1 ]; then
+            mins=$(( (now - since) / 60 ))
+            echo "::error title=Ahead backend is DOWN::api.aheadt1d.com/health has not answered for about $mins min. Ahead Lite, the watch and the portal are not updating. Phone alarms still work. Check the PC: power, sleep, internet, the Ahead service and the Cloudflare tunnel."
+            exit 1
+          fi
