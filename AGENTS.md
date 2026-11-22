@@ -1,0 +1,14 @@
+# AGENTS.md — ahead-uptime
+
+Guidance for all AI assistants and developers in this repository. Workspace-wide rules live in `../AGENTS.md`.
+
+---
+
+## What this is
+
+External uptime monitor running on GitHub Actions (`.github/workflows/uptime.yml`), independent of Ryan's PC. Probes `https://api.aheadt1d.com/health` every 10 minutes (3 tries, 20 s apart) so PC power, internet, Postgres, Node service, or Cloudflare tunnel outages are caught even when the PC itself cannot send alerts.
+
+- **Alerts:** Workflow fails when `/health` fails (first failure, then hourly while down); GitHub Actions emails the repo owner on failed workflows. Silent when up.
+- **`status.json`:** Tracks `state`, `since`, `last_alert`, `last_checked`. Only commits on state transitions, alerts, or every ~30 days (`2592000 s`) so GitHub Actions does not suspend the cron schedule for inactivity.
+- **Safety boundary:** Phone alarms in Ahead NEVER depend on the backend server (`../ALERT_PATH_DEPENDENCIES.md`); only Ahead Lite, Pixel Watch (`WearCloudPollService`), PC (off USB), and the web portal do.
+- **No secrets** belong in this repository.
