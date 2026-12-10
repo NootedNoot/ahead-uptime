@@ -3,13 +3,25 @@ name: Ahead uptime
 # Runs on GitHub's computers, NOT on Ryan's PC, so it still notices when the PC (which hosts the
 # Ahead backend) is off, asleep, or offline. A failed run = GitHub emails the repo owner.
 # Emails on: the moment it goes down, then once an hour while it stays down. Silent otherwise.
+#
+# Every 10 minutes for real: GitHub throttles cron (seen 2026-12-10: runs 10 to 14 HOURS apart), so each
+# run starts the next one itself (workflow_dispatch from GITHUB_TOKEN is allowed), and the next one waits
+# out the rest of the 10 minutes before checking. The cron below only restarts the chain if it ever breaks.
+# The concurrency group keeps at most one running and one waiting, so the chain never doubles up.
+# Public repo: these runner minutes are free.
 on:
   schedule:
     - cron: '*/10 * * * *'
   workflow_dispatch:
+    inputs:
+      chained:
+        description: 'Started by the previous run (waits before checking)'
+        required: false
+        default: 'false'
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: uptime
@@ -18,8 +30,12 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 15
     steps:
+      - name: Wait out the rest of the 10 minutes (chained runs only)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.chained == 'true' }}
+        run: sleep 540
+
       - uses: actions/checkout@v4
 
       - name: Check https://api.aheadt1d.com/health (3 tries)
@@ -33,13 +49,20 @@ jobs:
             sleep 20
           done
           echo "state=$state" >> "$GITHUB_OUTPUT"
-          echo "Backend is $state"
+          echo "Backend is $state at $(date -u +%FT%TZ)"
+
+      - name: Start the next check (keeps the 10-minute chain going)
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run uptime.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f chained=true
 
       - name: Decide whether to alert, and remember the state
         env:
           STATE: ${{ steps.probe.outputs.state }}
         run: |
           now=$(date -u +%s)
+          git pull -q --rebase || true
           prev=$(jq -r '.state // "up"' status.json 2>/dev/null || echo up)
           last_alert=$(jq -r '.last_alert // 0' status.json 2>/dev/null || echo 0)
           since=$(jq -r '.since // 0' status.json 2>/dev/null || echo 0)
@@ -52,7 +75,7 @@ jobs:
           else
             [ "$prev" = "down" ] && since=$now
           fi
-          # Write only on a change, an alert, or once a month (keeps GitHub from pausing the schedule).
+          # Write only on a change, an alert, or once a month (keeps GitHub from pausing the backup schedule).
           if [ "$STATE" != "$prev" ] || [ "$alert" = 1 ] || [ $((now - last_commit)) -ge 2592000 ]; then
             jq -n --arg s "$STATE" --argjson since "$since" --argjson la "$last_alert" --arg checked "$(date -u +%FT%TZ)" \
               '{state:$s, since:$since, last_alert:$la, last_checked:$checked}' > status.json
