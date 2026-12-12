@@ -30,7 +30,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Wait out the rest of the 10 minutes (chained runs only)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.chained == 'true' }}
@@ -43,21 +43,20 @@ jobs:
         run: |
           state=down
           for i in 1 2 3; do
-            body=$(curl -s -m 15 https://api.aheadt1d.com/health || true)
-            if echo "$body" | grep -q '"status":"ok"'; then state=up; break; fi
-            echo "try $i: ${body:-no answer}"
+            resp=$(curl -sS -m 15 -w '\n%{http_code}' https://api.aheadt1d.com/health 2>&1 || true)
+            code=$(echo "$resp" | tail -n1)
+            body=$(echo "$resp" | sed '$d')
+            if [ "$code" = "200" ] && echo "$body" | jq -e '.status == "ok"' >/dev/null 2>&1; then
+              state=up; break
+            fi
+            echo "try $i (HTTP ${code:-err}): ${body:-no answer}"
             sleep 20
           done
           echo "state=$state" >> "$GITHUB_OUTPUT"
           echo "Backend is $state at $(date -u +%FT%TZ)"
 
-      - name: Start the next check (keeps the 10-minute chain going)
-        if: ${{ !cancelled() }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run uptime.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f chained=true
-
       - name: Decide whether to alert, and remember the state
+        id: alert
         env:
           STATE: ${{ steps.probe.outputs.state }}
         run: |
@@ -82,10 +81,28 @@ jobs:
             git config user.name "ahead-uptime"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add status.json
-            git commit -m "status: $STATE" -q && git push -q || true
+            git commit -m "status: $STATE" -q && (git push -q || (git pull -q --rebase && git push -q)) || true
           fi
-          if [ "$alert" = 1 ]; then
-            mins=$(( (now - since) / 60 ))
-            echo "::error title=Ahead backend is DOWN::api.aheadt1d.com/health has not answered for about $mins min. Ahead Lite, the watch and the portal are not updating. Phone alarms still work. Check the PC: power, sleep, internet, the Ahead service and the Cloudflare tunnel."
-            exit 1
-          fi
+          echo "alert=$alert" >> "$GITHUB_OUTPUT"
+          echo "since=$since" >> "$GITHUB_OUTPUT"
+
+      - name: Start the next check (keeps the 10-minute chain going)
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in 1 2 3; do
+            gh workflow run uptime.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f chained=true && break
+            echo "dispatch retry $i failed"
+            sleep 5
+          done
+
+      - name: Fail run when backend is down (triggers owner email)
+        if: ${{ steps.alert.outputs.alert == '1' }}
+        env:
+          SINCE: ${{ steps.alert.outputs.since }}
+        run: |
+          now=$(date -u +%s)
+          mins=$(( (now - SINCE) / 60 ))
+          echo "::error title=Ahead backend is DOWN::api.aheadt1d.com/health has not answered for about $mins min. Ahead Lite, the watch and the portal are not updating. Phone alarms still work. Check the PC: power, sleep, internet, the Ahead service and the Cloudflare tunnel."
+          exit 1
