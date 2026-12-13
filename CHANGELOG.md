@@ -1,6 +1,6 @@
 # Ahead uptime check patch notes
 
-Every change ever pushed, newest first, rebuilt from the full git history on 2026-12-13. Credits come from who committed each change, the co-author lines in it, and the test-run log. **Noot** means it was committed from Ryan's PC; an AI helper that worked there without signing its work is not credited, so check the commit if it matters.
+Every change ever pushed, newest first, rebuilt from the full git history on 2026-12-13. Credits come from who committed each change, the co-author lines in it, and the test-run log. **Noot** (Ryan, who runs Ahead) is on every version, always first; any AI that helped is listed after him.
 
 Going back to a version: each one shows its restore point. On the PC: `git switch -c restore-<version> <restore point>`.
 
@@ -8,7 +8,7 @@ Going back to a version: each one shows its restore point. On the PC: `git switc
 - Patch notes: rebuild CHANGELOG.md Steam-style with credits
 - Add CONTRIBUTING.md
 
-*Claude / Gemini / GPT*
+*Noot / Claude / Gemini / GPT*
 Restore point: `09a188c554`
 
 ## Update 2026-12-12

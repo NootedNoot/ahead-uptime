@@ -14,6 +14,6 @@ For every push to the default branch that changes what people get, add an entry 
 Restore point: `<commit>` (fill in after the commit, or leave for the next entry)
 ```
 
-The credit line names only who actually worked on it: Noot (Ryan), Claude, Gemini, GPT. If a change shows no helper, credit Noot (he runs the project).
+The credit line always starts with Noot (Ryan, who runs Ahead), on every version, then any AI that helped, in this order: Claude, Gemini, GPT. Example: `*Noot / Claude / Gemini*`. A version with no AI help is just `*Noot*`. Never leave Noot off.
 
 Then push the same commit to the default branch, so GitHub and the changelog never fall behind the PC. Work left only on a side branch is listed under "Not released yet".
