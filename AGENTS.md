@@ -15,4 +15,4 @@ External uptime monitor running on GitHub Actions (`.github/workflows/uptime.yml
 
 ## Patch notes
 
-Every version bump adds a patch-notes entry to `CHANGELOG.md` in the same commit, with a credit line (Noot / Claude / Gemini / GPT, or *credit unknown*). Format in `CONTRIBUTING.md`. Push it to the default branch.
+Every version bump adds a patch-notes entry to `CHANGELOG.md` in the same commit, with a credit line (Noot / Claude / Gemini / GPT; no helper shown means Noot). Format in `CONTRIBUTING.md`. Push it to the default branch.

@@ -5,22 +5,24 @@ Every change ever pushed, newest first, rebuilt from the full git history on 202
 Going back to a version: each one shows its restore point. On the PC: `git switch -c restore-<version> <restore point>`.
 
 ## Update 2026-12-13
+- Patch notes: rebuild CHANGELOG.md Steam-style with credits
+- Add CONTRIBUTING.md
 
-*Claude*
-Restore point: `5c104d8886`
+*Claude / Gemini / GPT*
+Restore point: `09a188c554`
 
 ## Update 2026-12-12
 - Add Cloudflare Worker 10-min cron uptime monitor (worker/) with unit tests
 - Uptime: commit status before next dispatch, check status ok, retries, 20 min timeout
 - Status: up
 
-*Noot / automatic update bot*
+*Noot*
 Restore point: `bf7dd7b24f`
 
 ## Update 2026-12-11
 - Status: down
 
-*automatic update bot*
+*Noot*
 Restore point: `3d4cd648dc`
 
 ## Update 2026-12-10
