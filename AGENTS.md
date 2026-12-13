@@ -12,3 +12,7 @@ External uptime monitor running on GitHub Actions (`.github/workflows/uptime.yml
 - **`status.json`:** Tracks `state`, `since`, `last_alert`, `last_checked`. Only commits on state transitions, alerts, or every ~30 days (`2592000 s`) so GitHub Actions does not suspend the cron schedule for inactivity.
 - **Safety boundary:** Phone alarms in Ahead NEVER depend on the backend server (`../ALERT_PATH_DEPENDENCIES.md`); only Ahead Lite, Pixel Watch (`WearCloudPollService`), PC (off USB), and the web portal do.
 - **No secrets** belong in this repository.
+
+## Patch notes
+
+Every version bump adds a patch-notes entry to `CHANGELOG.md` in the same commit, with a credit line (Noot / Claude / Gemini / GPT, or *credit unknown*). Format in `CONTRIBUTING.md`. Push it to the default branch.
